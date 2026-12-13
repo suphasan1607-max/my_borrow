@@ -281,3 +281,63 @@
       } else if (lower.includes('return') || lower.includes('คืน') || lower === 'completed') {
         cls += ' returned';
       }
+async function fetchBorrowData() {
+      clearError();
+      refreshBtn.disabled = true;
+      tableBody.innerHTML = '<tr><td colspan="5" class="state-message">กำลังโหลดข้อมูล...</td></tr>';
+
+      const endpoint = `
+SUPABASERESTURL{TABLE_NAME}?select=id,item,borrower,status,created_at&order=created_at.desc`;
+
+      try {
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        const responseText = await response.text();
+        let data;
+        try {
+          data = responseText ? JSON.parse(responseText) : null;
+        } catch (parseErr) {
+          throw new Error(`ไม่สามารถแปลงข้อมูลจากเซิร์ฟเวอร์ได้ (HTTP ${response.status}): ${responseText}`);
+        }
+
+        if (!response.ok) {
+          const errMsg = (data && data.message) ? data.message : `HTTP Error response.status({response.statusText})`;
+          showError(`ดึงข้อมูลไม่สำเร็จ: ${errMsg}`, data || responseText);
+          tableBody.innerHTML = '<tr><td colspan="5" class="state-message">ไม่สามารถแสดงข้อมูลได้</td></tr>';
+          return;
+        }
+
+        if (!Array.isArray(data) || data.length === 0) {
+          tableBody.innerHTML = '<tr><td colspan="5" class="state-message">ไม่พบรายการข้อมูลในตาราง</td></tr>';
+          return;
+        }
+
+        tableBody.innerHTML = data.map(row => `
+          <tr>
+            <td>${escapeHTML(row.id)}</td>
+            <td><strong>${escapeHTML(row.item)}</strong></td>
+            <td>${escapeHTML(row.borrower)}</td>
+            <td>${getStatusBadge(row.status)}</td>
+            <td>${formatDate(row.created_at)}</td>
+          </tr>
+        `).join('');
+
+      } catch (err) {
+        showError('เกิดข้อผิดพลาดระหว่างการดึงข้อมูล (Network / Runtime Error)', err.stack || err.message);
+        tableBody.innerHTML = '<tr><td colspan="5" class="state-message">ไม่สามารถแสดงข้อมูลได้</td></tr>';
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', fetchBorrowData);
+  </script>
+</body>
+</html>
